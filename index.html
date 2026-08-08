@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nemotron Voice Studio | Real-Time Persistent Dictation</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --panel-bg: #161b22;
+            --border-color: #30363d;
+            --accent-green: #238636;
+            --accent-green-hover: #2ea043;
+            --accent-red: #da3633;
+            --accent-muted: #8b949e;
+            --text-primary: #f0f6fc;
+            --text-secondary: #8b949e;
+            --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 2rem;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1400px;
+            width: 100%;
+            margin: 0 auto 2rem auto;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .brand-icon {
+            width: 36px; height: 36px;
+            background: linear-gradient(135deg, #2f81f7, #8957e5);
+            border-radius: 8px; display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 1.1rem;
+        }
+        .brand h1 { font-size: 1.4rem; font-weight: 600; }
+
+        .status-badge {
+            display: flex; align-items: center; gap: 8px;
+            background: rgba(22, 27, 34, 0.8); border: 1px solid var(--border-color);
+            padding: 6px 14px; border-radius: 20px; font-size: 0.85rem; color: var(--text-secondary);
+        }
+
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background-color: #484f58; }
+        .status-dot.active { background-color: #3fb950; box-shadow: 0 0 10px #3fb950; animation: pulse-dot 1.5s infinite; }
+        .status-dot.refinement { background-color: #a371f7; box-shadow: 0 0 10px #a371f7; animation: pulse-dot 1s infinite; }
+
+        .controls-container {
+            max-width: 1400px; width: 100%; margin: 0 auto 2rem auto; display: flex; gap: 1rem; align-items: center;
+        }
+
+        .btn {
+            font-family: inherit; font-size: 0.95rem; font-weight: 500; padding: 12px 24px;
+            border-radius: 8px; border: 1px solid transparent; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 10px; transition: all 0.2s ease;
+        }
+
+        .btn-primary { background-color: var(--accent-green); color: #fff; }
+        .btn-primary:hover { background-color: var(--accent-green-hover); }
+        .btn-recording { background-color: var(--accent-red); color: #fff; animation: pulse-btn 2s infinite; }
+        .btn-secondary { background-color: #21262d; border-color: var(--border-color); color: var(--text-primary); }
+        .btn-secondary:hover:not(:disabled) { background-color: #30363d; }
+        .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .workspace-grid {
+            max-width: 1400px; width: 100%; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; flex: 1;
+        }
+
+        .panel {
+            background: var(--panel-bg); border: 1px solid var(--border-color);
+            border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--card-shadow);
+        }
+
+        .panel-header {
+            padding: 14px 20px; border-bottom: 1px solid var(--border-color);
+            background: rgba(13, 17, 23, 0.4); display: flex; justify-content: space-between; align-items: center;
+        }
+
+        .panel-title { font-size: 0.9rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
+
+        .panel-body {
+            padding: 20px; flex: 1; font-size: 1.05rem; line-height: 1.7; color: var(--text-primary);
+            white-space: pre-wrap; overflow-y: auto; min-height: 400px; max-height: 600px;
+        }
+
+        .panel-body.placeholder { color: var(--accent-muted); font-style: italic; }
+
+        /* Thinking Process Accordion Styling */
+        .thought-accordion {
+            background: #21262d;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            overflow: hidden;
+            font-size: 0.88rem;
+        }
+
+        .thought-accordion summary {
+            padding: 10px 14px;
+            font-weight: 500;
+            color: #58a6ff;
+            cursor: pointer;
+            user-select: none;
+            background: rgba(255, 255, 255, 0.02);
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .thought-accordion summary:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .thought-content {
+            padding: 12px 14px;
+            background: #0d1117;
+            color: var(--text-secondary);
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            border-top: 1px solid var(--border-color);
+            white-space: pre-wrap;
+            max-height: 220px;
+            overflow-y: auto;
+        }
+
+        .refined-text-body {
+            font-size: 1.05rem;
+            line-height: 1.7;
+            color: var(--text-primary);
+            white-space: pre-wrap;
+        }
+
+        .panel-footer {
+            padding: 10px 20px; border-top: 1px solid var(--border-color);
+            background: rgba(13, 17, 23, 0.2); display: flex; justify-content: space-between; align-items: center;
+            font-size: 0.8rem; color: var(--text-secondary);
+        }
+
+        .copy-btn { background: transparent; border: none; color: var(--text-secondary); cursor: pointer; padding: 4px 8px; border-radius: 4px; }
+        .copy-btn:hover { background: #21262d; color: var(--text-primary); }
+
+        @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+        @keyframes pulse-btn { 0%, 100% { box-shadow: 0 0 0 0 rgba(218, 54, 51, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(218, 54, 51, 0); } }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">
+            <div class="brand-icon">🎙️</div>
+            <h1>Nemotron Voice Studio (Persistent Stream)</h1>
+        </div>
+        <div class="status-badge">
+            <div id="statusDot" class="status-dot"></div>
+            <span id="statusText">System Idle</span>
+        </div>
+    </header>
+
+    <div class="controls-container">
+        <button id="recordBtn" class="btn btn-primary">
+            <span id="recordIcon">🔴</span>
+            <span id="recordLabel">Start Dictation</span>
+        </button>
+
+        <button id="refineBtn" class="btn btn-secondary" disabled>
+            ✨ Refine Full Document (Gemma 2)
+        </button>
+
+        <button id="clearBtn" class="btn btn-secondary" style="margin-left: auto;">
+            🗑️ Clear Workspaces
+        </button>
+    </div>
+
+    <main class="workspace-grid">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title">⚡ Continuous Speech Stream (Nemotron 3.5)</div>
+                <span id="rawBadge" style="font-size: 0.75rem; padding: 2px 8px; border-radius: 10px; background: #21262d; color: var(--text-secondary);">Offline</span>
+            </div>
+            <div id="rawOutput" class="panel-body placeholder">Click "Start Dictation" and speak continuously...</div>
+            <div class="panel-footer">
+                <span id="rawWordCount">0 words</span>
+                <button class="copy-btn" onclick="copyText('rawOutput')">📋 Copy Raw</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title">💎 Refined Document (Gemma 2)</div>
+                <span id="refinedBadge" style="font-size: 0.75rem; padding: 2px 8px; border-radius: 10px; background: #21262d; color: var(--text-secondary);">Ready</span>
+            </div>
+            <div id="refinedOutput" class="panel-body placeholder">Polished document paragraphs will appear here after clicking "Refine Full Document"...</div>
+            <div class="panel-footer">
+                <span id="refinedWordCount">0 words</span>
+                <button class="copy-btn" onclick="copyText('refinedOutput')">📋 Copy Refined</button>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let ws = null;
+        let audioContext = null;
+        let processor = null;
+        let mediaStream = null;
+        let isRecording = false;
+
+        const recordBtn = document.getElementById('recordBtn');
+        const recordLabel = document.getElementById('recordLabel');
+        const recordIcon = document.getElementById('recordIcon');
+        const refineBtn = document.getElementById('refineBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        
+        const rawOutput = document.getElementById('rawOutput');
+        const refinedOutput = document.getElementById('refinedOutput');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const rawBadge = document.getElementById('rawBadge');
+        const refinedBadge = document.getElementById('refinedBadge');
+        const rawWordCount = document.getElementById('rawWordCount');
+        const refinedWordCount = document.getElementById('refinedWordCount');
+
+        recordBtn.addEventListener('click', async () => {
+            if (!isRecording) {
+                await startRecording();
+            } else {
+                stopRecording();
+            }
+        });
+
+        // Dedicated HTTP Refinement Trigger
+        refineBtn.addEventListener('click', async () => {
+            const textToProcess = rawOutput.classList.contains('placeholder') ? '' : rawOutput.innerText.trim();
+            if (!textToProcess) {
+                alert("No transcript text available to refine.");
+                return;
+            }
+
+            updateStatus('refining', 'Refining document via Gemma 2...');
+            refinedBadge.innerText = "Processing";
+            refinedBadge.style.background = "#a371f7";
+            refinedBadge.style.color = "#fff";
+            
+            refinedOutput.classList.remove('placeholder');
+            refinedOutput.innerText = "⏳ Formatting transcript into clear, punctuated paragraphs...";
+            refineBtn.disabled = true;
+
+            try {
+                const response = await fetch('/api/refine', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: textToProcess })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Server returned HTTP status ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                let htmlContent = "";
+                
+                // Render Collapsible Thinking Accordion
+                if (data.thought && data.thought.trim()) {
+                    htmlContent += `
+                        <details class="thought-accordion">
+                            <summary>🧠 Model Reasoning Process (Click to expand)</summary>
+                            <div class="thought-content">${escapeHtml(data.thought)}</div>
+                        </details>
+                    `;
+                }
+
+                // Render Clean Refined Output
+                htmlContent += `<div class="refined-text-body">${escapeHtml(data.text)}</div>`;
+
+                refinedOutput.innerHTML = htmlContent;
+                refinedOutput.scrollTop = 0;
+                
+                updateStatus(isRecording ? 'active' : 'idle', isRecording ? 'Listening & Transcribing (English)...' : 'System Idle');
+                refinedBadge.innerText = "Complete";
+                refinedBadge.style.background = "#21262d";
+                refinedBadge.style.color = "var(--text-secondary)";
+                updateWordCounts();
+
+            } catch (err) {
+                console.error("Refinement API Error:", err);
+                alert("Refinement failed: " + err.message);
+                refinedOutput.innerText = "⚠️ Failed to refine transcript. Check backend terminal output.";
+                updateStatus(isRecording ? 'active' : 'idle', 'Refinement Error');
+            } finally {
+                refineBtn.disabled = false;
+            }
+        });
+
+        clearBtn.addEventListener('click', () => {
+            rawOutput.innerText = 'Click "Start Dictation" and speak continuously...';
+            rawOutput.classList.add('placeholder');
+            refinedOutput.innerText = 'Polished document paragraphs will appear here after clicking "Refine Full Document"...';
+            refinedOutput.classList.add('placeholder');
+            refineBtn.disabled = true;
+            updateWordCounts();
+
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ action: "clear" }));
+            }
+        });
+
+        async function startRecording() {
+            try {
+                mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+                const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${wsProtocol}//${window.location.host}/ws/dictation`;
+                
+                ws = new WebSocket(wsUrl);
+
+                ws.onopen = async () => {
+                    await initAudioCapture();
+                    
+                    isRecording = true;
+                    recordLabel.innerText = "Stop Dictation";
+                    recordIcon.innerText = "⏹️";
+                    recordBtn.className = "btn btn-recording";
+                    
+                    updateStatus('active', 'Listening & Transcribing (English)...');
+                    rawBadge.innerText = "Streaming";
+                    rawBadge.style.background = "#238636";
+                    rawBadge.style.color = "#fff";
+
+                    if (rawOutput.classList.contains('placeholder')) {
+                        rawOutput.innerText = "";
+                        rawOutput.classList.remove('placeholder');
+                    }
+                };
+
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.type === "raw_update") {
+                        if (data.text.trim()) {
+                            rawOutput.innerText = data.text;
+                            rawOutput.scrollTop = rawOutput.scrollHeight;
+                            refineBtn.disabled = false;
+                            updateWordCounts();
+                        }
+                    }
+                };
+
+                ws.onerror = (err) => {
+                    console.error("WebSocket Error:", err);
+                    updateStatus('idle', 'Connection Error');
+                };
+
+                ws.onclose = () => {
+                    stopRecording();
+                };
+
+            } catch (err) {
+                console.error("Microphone Access Error:", err);
+                alert("Microphone Access Error: " + err.message);
+            }
+        }
+
+        async function initAudioCapture() {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+            if (audioContext.state === 'suspended') {
+                await audioContext.resume();
+            }
+
+            const source = audioContext.createMediaStreamSource(mediaStream);
+            processor = audioContext.createScriptProcessor(4096, 1, 1);
+
+            processor.onaudioprocess = (e) => {
+                if (!isRecording || !ws || ws.readyState !== WebSocket.OPEN) return;
+                
+                const inputData = e.inputBuffer.getChannelData(0);
+                const pcmBuffer = new Int16Array(inputData.length);
+                
+                for (let i = 0; i < inputData.length; i++) {
+                    pcmBuffer[i] = Math.max(-1, Math.min(1, inputData[i])) * 0x7FFF;
+                }
+
+                ws.send(pcmBuffer.buffer);
+            };
+
+            source.connect(processor);
+            processor.connect(audioContext.destination);
+        }
+
+        function stopRecording() {
+            isRecording = false;
+            recordLabel.innerText = "Start Dictation";
+            recordIcon.innerText = "🔴";
+            recordBtn.className = "btn btn-primary";
+
+            updateStatus('idle', 'System Idle');
+            rawBadge.innerText = "Stopped";
+            rawBadge.style.background = "#21262d";
+            rawBadge.style.color = "var(--text-secondary)";
+
+            if (processor) processor.disconnect();
+            if (audioContext) audioContext.close();
+            if (mediaStream) mediaStream.getTracks().forEach(track => track.stop());
+            if (ws && ws.readyState === WebSocket.OPEN) ws.close();
+
+            // Enable refine button if raw text exists even after stopping dictation
+            if (!rawOutput.classList.contains('placeholder') && rawOutput.innerText.trim()) {
+                refineBtn.disabled = false;
+            }
+        }
+
+        function updateStatus(state, label) {
+            statusText.innerText = label;
+            statusDot.className = 'status-dot';
+            if (state === 'active') statusDot.classList.add('active');
+            if (state === 'refining') statusDot.classList.add('refinement');
+        }
+
+        function updateWordCounts() {
+            const rawText = rawOutput.classList.contains('placeholder') ? '' : rawOutput.innerText.trim();
+            
+            let refinedText = '';
+            if (!refinedOutput.classList.contains('placeholder')) {
+                const bodyElem = refinedOutput.querySelector('.refined-text-body');
+                refinedText = bodyElem ? bodyElem.innerText.trim() : refinedOutput.innerText.trim();
+            }
+
+            rawWordCount.innerText = `${rawText ? rawText.split(/\s+/).length : 0} words`;
+            refinedWordCount.innerText = `${refinedText ? refinedText.split(/\s+/).length : 0} words`;
+        }
+
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function copyText(elementId) {
+            const el = document.getElementById(elementId);
+            if (el.classList.contains('placeholder')) return;
+
+            let textToCopy = "";
+            if (elementId === 'refinedOutput') {
+                const textBody = el.querySelector('.refined-text-body');
+                textToCopy = textBody ? textBody.innerText : el.innerText;
+            } else {
+                textToCopy = el.innerText;
+            }
+
+            if (textToCopy.trim()) {
+                navigator.clipboard.writeText(textToCopy);
+                alert("Copied clean refined text to clipboard!");
+            }
+        }
+    </script>
+</body>
+</html>
