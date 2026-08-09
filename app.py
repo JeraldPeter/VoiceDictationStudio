@@ -109,7 +109,7 @@ async def correct_transcript_with_gemma(raw_text: str):
 
     headers = {
         "Content-Type": "application/json",
-        "Authorization": "Bearer sk-unsloth-cd18f84f4e4b82af568b99fc98f3fe6a",
+        "Authorization": "Bearer sk-unsloth-<token id>",
         "anthropic-version": "2023-06-01"
     }
 
